@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Controle do mês vigente</title>
+<style>
+  :root{
+    --bg:#13161a;
+    --panel:#1b1f25;
+    --panel-2:#21262e;
+    --line:#2d333c;
+    --ink:#e9ecf1;
+    --muted:#8b94a3;
+    --amber:#e8a23a;
+    --amber-dim:#a8742a;
+    --green:#5db583;
+    --red:#d9694f;
+    --mono:'IBM Plex Mono','Courier New',monospace;
+    --sans:'IBM Plex Sans',Arial,sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family:var(--sans);
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1080px;margin:0 auto;padding:32px 20px 64px;}
+
+  header{
+    display:flex;flex-direction:column;gap:16px;
+    border-bottom:1px solid var(--line);
+    padding-bottom:18px;margin-bottom:28px;
+  }
+  header .title-block{display:flex;flex-direction:column;}
+  .eyebrow{
+    font-family:var(--mono);font-size:12px;letter-spacing:.18em;
+    color:var(--amber);text-transform:uppercase;margin-bottom:6px;
+  }
+  h1{font-size:28px;font-weight:600;margin:0;letter-spacing:-.01em;}
+  .month-tag{
+    font-family:var(--mono);font-size:13px;color:var(--muted);
+    border:1px solid var(--line);border-radius:999px;
+    padding:6px 14px;white-space:nowrap;
+  }
+
+  /* upload bar */
+  .upload-bar{
+    display:flex;align-items:center;gap:10px;
+    background:var(--panel);border:1px solid var(--line);
+    border-radius:10px;padding:10px 14px;
+    font-size:13px;color:var(--muted);
+  }
+  .status-dot{
+    width:8px;height:8px;border-radius:50%;
+    background:var(--amber);flex-shrink:0;
+    box-shadow:0 0 0 3px rgba(232,162,58,.15);
+  }
+  .status-dot.ok{background:var(--green);box-shadow:0 0 0 3px rgba(93,181,131,.15);}
+  .status-text{font-family:var(--mono);font-size:12px;white-space:nowrap;}
+  .upload-btn{
+    display:inline-flex;align-items:center;gap:6px;
+    background:var(--panel-2);border:1px solid var(--line);
+    color:var(--ink);border-radius:8px;padding:7px 14px;
+    font-size:13px;font-family:var(--sans);cursor:pointer;
+    white-space:nowrap;transition:border-color .15s,background .15s;
+  }
+  .upload-btn:hover{border-color:var(--amber-dim);background:var(--panel);}
+  .upload-btn .icon{font-size:14px;}
+  input[type=file]{display:none;}
+  .file-pill{
+    display:inline-flex;align-items:center;gap:8px;
+    font-family:var(--mono);font-size:12px;
+    background:var(--panel-2);border:1px solid var(--line);
+    border-radius:999px;padding:5px 12px;margin-bottom:20px;color:var(--ink);
+  }
+  .file-pill button{
+    background:none;border:none;color:var(--muted);cursor:pointer;
+    font-size:14px;line-height:1;padding:0;
+  }
+  .file-pill button:hover{color:var(--red);}
+
+  /* states */
+  .empty-state{
+    text-align:center;padding:60px 20px;color:var(--muted);
+  }
+  .empty-state .big{font-size:15px;color:var(--ink);margin-bottom:6px;}
+  .empty-state .small{font-size:13px;}
+  #app{display:none;}
+
+  /* metric grid */
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:28px;}
+  @media(max-width:720px){.grid{grid-template-columns:repeat(2,1fr);}}
+  .metric{
+    background:var(--panel);border:1px solid var(--line);
+    border-radius:10px;padding:16px 18px;
+  }
+  .metric .label{
+    font-family:var(--mono);font-size:11px;letter-spacing:.1em;
+    text-transform:uppercase;color:var(--muted);margin-bottom:8px;
+  }
+  .metric .value{font-size:22px;font-weight:600;letter-spacing:-.01em;}
+  .metric .value.amber{color:var(--amber);}
+  .metric .value.green{color:var(--green);}
+  .metric .value.red{color:var(--red);}
+  .metric .sub{font-size:12px;color:var(--muted);margin-top:4px;}
+
+  /* sections */
+  .section{margin-bottom:28px;}
+  .section h2{
+    font-size:14px;font-weight:600;text-transform:uppercase;
+    letter-spacing:.12em;color:var(--muted);margin:0 0 14px;
+  }
+  .panel{
+    background:var(--panel);border:1px solid var(--line);
+    border-radius:10px;padding:18px;
+  }
+  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+  @media(max-width:720px){.two-col{grid-template-columns:1fr;}}
+
+  /* bars */
+  .bar-row{display:flex;align-items:center;gap:10px;margin-bottom:10px;font-size:13px;}
+  .bar-row:last-child{margin-bottom:0;}
+  .bar-label{flex:0 0 150px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .bar-track{flex:1;height:8px;border-radius:4px;background:var(--panel-2);overflow:hidden;}
+  .bar-fill{height:100%;border-radius:4px;background:var(--amber);}
+  .bar-fill.alt{background:var(--green);}
+  .bar-value{flex:0 0 100px;text-align:right;font-family:var(--mono);font-size:12px;}
+
+  /* table */
+  .table-wrap{overflow-x:auto;}
+  table{width:100%;border-collapse:collapse;font-size:13px;}
+  th,td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap;}
+  th{
+    font-family:var(--mono);font-size:11px;text-transform:uppercase;
+    letter-spacing:.08em;color:var(--muted);font-weight:500;
+    position:sticky;top:0;background:var(--panel);
+  }
+  td.num{text-align:right;font-family:var(--mono);}
+  tr:hover td{background:var(--panel-2);}
+  .status{
+    display:inline-block;padding:2px 9px;border-radius:999px;
+    font-family:var(--mono);font-size:11px;
+  }
+  .status.pendente{background:rgba(232,162,58,.12);color:var(--amber);}
+  .status.concluido{background:rgba(93,181,131,.12);color:var(--green);}
+  .status.outro{background:rgba(139,148,163,.12);color:var(--muted);}
+
+  .controls{
+    display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap;
+    align-items:center;justify-content:space-between;
+  }
+  .controls .left{display:flex;gap:10px;flex-wrap:wrap;}
+  select,input[type=search]{
+    background:var(--panel-2);border:1px solid var(--line);
+    color:var(--ink);border-radius:6px;padding:7px 10px;font-size:13px;
+    font-family:var(--sans);
+  }
+  .reset-link{
+    font-family:var(--mono);font-size:12px;color:var(--muted);
+    background:none;border:none;cursor:pointer;text-decoration:underline;
+  }
+  .reset-link:hover{color:var(--amber);}
+
+  footer{
+    margin-top:40px;font-family:var(--mono);font-size:11px;
+    color:var(--muted);text-align:center;letter-spacing:.05em;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="title-block">
+      <span class="eyebrow">Controle financeiro</span>
+      <h1>Compras do mês vigente</h1>
+    </div>
+    <div class="upload-bar">
+      <span class="status-dot" id="statusDot"></span>
+      <span class="status-text" id="statusText">Aguardando arquivo CSV</span>
+      <label class="upload-btn" for="fileInput">
+        <span class="icon">&#128193;</span> Carregar CSV
+      </label>
+      <input type="file" id="fileInput" accept=".csv">
+    </div>
+  </header>
+
+  <div id="filePill"></div>
+
+  <div class="empty-state" id="emptyState">
+    <div class="big">Nenhum dado carregado ainda</div>
+    <div class="small">Envie a planilha em CSV para gerar o painel de controle do mês.</div>
+  </div>
+
+  <div id="app">
+
+    <div class="grid">
+      <div class="metric">
+        <div class="label">Total do mês</div>
+        <div class="value" id="mTotal">—</div>
+        <div class="sub" id="mCount">—</div>
+      </div>
+      <div class="metric">
+        <div class="label">Pendente</div>
+        <div class="value amber" id="mPendente">—</div>
+        <div class="sub" id="mPendenteCount">—</div>
+      </div>
+      <div class="metric">
+        <div class="label">Concluído</div>
+        <div class="value green" id="mConcluido">—</div>
+        <div class="sub" id="mConcluidoCount">—</div>
+      </div>
+      <div class="metric">
+        <div class="label">Maior lançamento</div>
+        <div class="value" id="mMaior">—</div>
+        <div class="sub" id="mMaiorDesc">—</div>
+      </div>
+    </div>
+
+    <div class="section two-col">
+      <div>
+        <h2>Por categoria</h2>
+        <div class="panel" id="catBars"></div>
+      </div>
+      <div>
+        <h2>Por empresa</h2>
+        <div class="panel" id="empBars"></div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Por centro de custo</h2>
+      <div class="panel" id="ccBars"></div>
+    </div>
+
+    <div class="section">
+      <h2>Lançamentos</h2>
+      <div class="panel">
+        <div class="controls">
+          <div class="left">
+            <select id="filterStatus">
+              <option value="">Todos os status</option>
+            </select>
+            <select id="filterCategoria">
+              <option value="">Todas as categorias</option>
+            </select>
+            <select id="filterCentroCusto">
+              <option value="">Todos os centros de custo</option>
+            </select>
+            <input type="search" id="filterBusca" placeholder="Buscar fornecedor, descrição...">
+          </div>
+          <button class="reset-link" id="resetFiltros">limpar filtros</button>
+        </div>
+        <div class="table-wrap">
+          <table id="dataTable">
+            <thead>
+              <tr>
+                <th>Competência</th>
+                <th>Vencimento</th>
+                <th>Empresa</th>
+                <th>Centro de Custo</th>
+                <th>Fornecedor</th>
+                <th>Categoria / Subcategoria</th>
+                <th>Descrição</th>
+                <th>Status</th>
+                <th class="num">Valor</th>
+              </tr>
+            </thead>
+            <tbody id="dataBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <footer>controle do mês vigente · gerado a partir do CSV enviado · nada é salvo fora deste navegador</footer>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script>
+let RAW = [];
+
+const fmtBRL = (n) => n.toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
+
+function parseValorBR(s){
+  if(!s) return 0;
+  s = String(s).replace('R$','').trim();
+  if(s === '-' || s === '') return 0;
+  s = s.replace(/\./g,'').replace(',','.');
+  const v = parseFloat(s);
+  return isNaN(v) ? 0 : v;
+}
+
+function statusClass(s){
+  s = (s || '').toLowerCase();
+  if(s.includes('pend')) return 'pendente';
+  if(s.includes('conclu')) return 'concluido';
+  return 'outro';
+}
+
+function setupUpload(){
+  const input = document.getElementById('fileInput');
+  input.addEventListener('change', (e) => {
+    if(e.target.files.length) handleFile(e.target.files[0]);
+  });
+}
+
+function handleFile(file){
+  document.getElementById('filePill').innerHTML =
+    `<span class="file-pill">${file.name} <button id="clearFile" title="remover">&times;</button></span>`;
+  document.getElementById('clearFile').addEventListener('click', (e) => {
+    e.stopPropagation();
+    document.getElementById('filePill').innerHTML = '';
+    document.getElementById('fileInput').value = '';
+    document.getElementById('app').style.display = 'none';
+    document.getElementById('emptyState').style.display = 'block';
+    document.getElementById('statusDot').classList.remove('ok');
+    document.getElementById('statusText').textContent = 'Aguardando arquivo CSV';
+  });
+
+  document.getElementById('statusDot').classList.add('ok');
+  document.getElementById('statusText').textContent = `✓ ${file.name}`;
+
+  Papa.parse(file, {
+    header: true,
+    skipEmptyLines: true,
+    encoding: 'UTF-8',
+    complete: (res) => {
+      RAW = res.data.map(r => ({
+        competencia: r['Data de Competência'] || '',
+        vencimento: r['Data de Vencimento'] || '',
+        empresa: r['Empresa'] || '',
+        centroCusto: r['Centro de Custo'] || '',
+        fornecedor: r['Cliente / Fornecedor'] || '',
+        categoria: r['Categoria'] || '',
+        subcategoria: r['Subcategoria'] || '',
+        descricao: r['Descrição'] || '',
+        status: r['Status'] || '',
+        valor: parseValorBR(r['Valor']),
+      })).filter(r => r.competencia);
+      render();
+    }
+  });
+}
+
+function render(){
+  document.getElementById('emptyState').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+
+  // month tag from first date dd/mm/yyyy
+  const months = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+  let tag = `${RAW.length} lançamentos`;
+  const first = RAW.find(r => /^\d{2}\/\d{2}\/\d{4}$/.test(r.competencia));
+  if(first){
+    const [, mm, yyyy] = first.competencia.split('/');
+    tag = `${months[parseInt(mm,10)-1]} / ${yyyy} · ${RAW.length} lançamentos`;
+  }
+  document.getElementById('statusText').textContent = `✓ ${tag}`;
+
+  renderMetrics();
+  renderBars('catBars', groupBy(RAW, 'categoria'));
+  renderBars('empBars', groupBy(RAW, 'empresa'));
+  renderBars('ccBars', groupBy(RAW, 'centroCusto'), true);
+  populateFilters();
+  renderTable();
+}
+
+function groupBy(data, key){
+  const map = {};
+  data.forEach(r => { map[r[key] || '—'] = (map[r[key] || '—'] || 0) + r.valor; });
+  return Object.entries(map).sort((a,b) => b[1]-a[1]);
+}
+
+function renderMetrics(){
+  const total = RAW.reduce((s,r) => s + r.valor, 0);
+  const pend = RAW.filter(r => statusClass(r.status) === 'pendente');
+  const conc = RAW.filter(r => statusClass(r.status) === 'concluido');
+  const pendTotal = pend.reduce((s,r) => s + r.valor, 0);
+  const concTotal = conc.reduce((s,r) => s + r.valor, 0);
+
+  document.getElementById('mTotal').textContent = fmtBRL(total);
+  document.getElementById('mCount').textContent = `${RAW.length} lançamentos`;
+
+  document.getElementById('mPendente').textContent = fmtBRL(pendTotal);
+  document.getElementById('mPendenteCount').textContent = `${pend.length} itens`;
+
+  document.getElementById('mConcluido').textContent = fmtBRL(concTotal);
+  document.getElementById('mConcluidoCount').textContent = `${conc.length} itens`;
+
+  const maior = RAW.reduce((m,r) => r.valor > (m?.valor || 0) ? r : m, null);
+  if(maior){
+    document.getElementById('mMaior').textContent = fmtBRL(maior.valor);
+    document.getElementById('mMaiorDesc').textContent = maior.fornecedor || maior.descricao || '—';
+  }
+}
+
+function renderBars(containerId, entries, showAll = false){
+  const container = document.getElementById(containerId);
+  const max = entries.length ? entries[0][1] : 1;
+  const rows = showAll ? entries : entries.slice(0, 6);
+  container.innerHTML = rows.map(([label, val], i) => `
+    <div class="bar-row">
+      <div class="bar-label" title="${label}">${label}</div>
+      <div class="bar-track"><div class="bar-fill ${i % 2 ? 'alt' : ''}" style="width:${(val/max*100).toFixed(1)}%"></div></div>
+      <div class="bar-value">${fmtBRL(val)}</div>
+    </div>
+  `).join('');
+}
+
+function populateFilters(){
+  const statusSel = document.getElementById('filterStatus');
+  const catSel = document.getElementById('filterCategoria');
+
+  const statuses = [...new Set(RAW.map(r => r.status).filter(Boolean))];
+  const cats = [...new Set(RAW.map(r => r.categoria).filter(Boolean))];
+  const ccs = [...new Set(RAW.map(r => r.centroCusto).filter(Boolean))].sort();
+
+  statusSel.innerHTML = '<option value="">Todos os status</option>' +
+    statuses.map(s => `<option value="${s}">${s}</option>`).join('');
+  catSel.innerHTML = '<option value="">Todas as categorias</option>' +
+    cats.map(c => `<option value="${c}">${c}</option>`).join('');
+  document.getElementById('filterCentroCusto').innerHTML = '<option value="">Todos os centros de custo</option>' +
+    ccs.map(c => `<option value="${c}">${c}</option>`).join('');
+}
+
+function renderTable(){
+  const status = document.getElementById('filterStatus').value;
+  const categoria = document.getElementById('filterCategoria').value;
+  const centroCusto = document.getElementById('filterCentroCusto').value;
+  const busca = document.getElementById('filterBusca').value.toLowerCase();
+
+  const filtered = RAW.filter(r => {
+    if(status && r.status !== status) return false;
+    if(categoria && r.categoria !== categoria) return false;
+    if(centroCusto && r.centroCusto !== centroCusto) return false;
+    if(busca){
+      const hay = `${r.fornecedor} ${r.descricao} ${r.subcategoria}`.toLowerCase();
+      if(!hay.includes(busca)) return false;
+    }
+    return true;
+  });
+
+  const body = document.getElementById('dataBody');
+  if(!filtered.length){
+    body.innerHTML = `<tr><td colspan="9" style="text-align:center;color:var(--muted);padding:24px;">Nenhum lançamento encontrado para esse filtro.</td></tr>`;
+    return;
+  }
+
+  body.innerHTML = filtered.map(r => `
+    <tr>
+      <td>${r.competencia}</td>
+      <td>${r.vencimento}</td>
+      <td>${r.empresa}</td>
+      <td>${r.centroCusto || '—'}</td>
+      <td>${r.fornecedor}</td>
+      <td>${r.categoria}${r.subcategoria ? ' / '+r.subcategoria : ''}</td>
+      <td>${r.descricao !== '-' ? r.descricao : ''}</td>
+      <td><span class="status ${statusClass(r.status)}">${r.status}</span></td>
+      <td class="num">${fmtBRL(r.valor)}</td>
+    </tr>
+  `).join('');
+}
+
+document.getElementById('filterStatus').addEventListener('change', renderTable);
+document.getElementById('filterCategoria').addEventListener('change', renderTable);
+document.getElementById('filterCentroCusto').addEventListener('change', renderTable);
+document.getElementById('filterBusca').addEventListener('input', renderTable);
+document.getElementById('resetFiltros').addEventListener('click', () => {
+  document.getElementById('filterStatus').value = '';
+  document.getElementById('filterCategoria').value = '';
+  document.getElementById('filterCentroCusto').value = '';
+  document.getElementById('filterBusca').value = '';
+  renderTable();
+});
+
+setupUpload();
+</script>
+</body>
+</html>
